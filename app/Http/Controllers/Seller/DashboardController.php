@@ -140,8 +140,25 @@ class DashboardController extends Controller
     public function editStore(Request $request)
     {
         $seller = $request->user()->seller;
+        $storeApiToken = $request->user()->tokens()->where('name', 'seller-store-read')->exists();
 
-        return view('seller.store', compact('seller'));
+        return view('seller.store', compact('seller', 'storeApiToken'));
+    }
+
+    public function createApiToken(Request $request)
+    {
+        $user = $request->user();
+        $user->tokens()->where('name', 'seller-store-read')->delete();
+        $token = $user->createToken('seller-store-read', ['store:read'])->plainTextToken;
+
+        return back()->with('newApiToken', $token)->with('success', 'Bearer token API toko berhasil dibuat. Salin token ini sekarang.');
+    }
+
+    public function revokeApiToken(Request $request)
+    {
+        $request->user()->tokens()->where('name', 'seller-store-read')->delete();
+
+        return back()->with('success', 'Bearer token API toko berhasil dicabut.');
     }
 
     public function updateStore(Request $request)

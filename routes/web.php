@@ -56,4 +56,6 @@ Route::prefix('seller-center')
 
         Route::get('/store', [DashboardController::class, 'editStore'])->name('store');
         Route::put('/store', [DashboardController::class, 'updateStore'])->name('store.update');
+        Route::post('/store/api-token', [DashboardController::class, 'createApiToken'])->name('store.api-token.create');
+        Route::delete('/store/api-token', [DashboardController::class, 'revokeApiToken'])->name('store.api-token.revoke');
     });

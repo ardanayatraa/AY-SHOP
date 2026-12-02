@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccountApiController;
+use App\Http\Controllers\Api\StoreReadApiController;
 use Illuminate\Support\Facades\Route;
 
 // Read-only API for signed-in users (the MCP Hub embedded chat signs in here).
@@ -12,4 +13,11 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
     Route::get('/seller/products', [AccountApiController::class, 'sellerProducts']);
     Route::get('/seller/orders', [AccountApiController::class, 'sellerOrders']);
     Route::get('/products/search', [AccountApiController::class, 'searchProducts']);
+});
+
+// Seller store data is available only to a dedicated read-scoped Bearer token.
+Route::middleware(['auth:sanctum', 'throttle:120,1'])->prefix('store')->group(function () {
+    Route::get('/', [StoreReadApiController::class, 'show']);
+    Route::get('/products', [StoreReadApiController::class, 'products']);
+    Route::get('/orders', [StoreReadApiController::class, 'orders']);
 });
