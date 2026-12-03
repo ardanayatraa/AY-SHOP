@@ -23,4 +23,51 @@
     @if ($hubToken)
         <script src="{{ $hubChat['script'] }}" data-widget="{{ $hubChat['widget'] }}" data-token="{{ $hubToken }}" async></script>
     @endif
+    @if (! empty($hubChat['script']) && ! empty($hubChat['additional_widget']) && $hubChat['additional_widget'] !== ($hubChat['widget'] ?? null))
+        {{-- The upstream loader uses a closed shadow root and fixed launcher coordinates.
+             Use its iframe endpoint with a separate launcher to keep both buttons accessible. --}}
+        <div id="additional-hub-chat">
+            <style>
+                #additional-hub-chat .chat-launcher { position:fixed;bottom:20px;right:88px;width:56px;height:56px;border-radius:50%;border:0;background:#18181b;color:#fff;cursor:pointer;box-shadow:0 6px 20px #0004;z-index:2147483646;display:flex;align-items:center;justify-content:center; }
+                #additional-hub-chat .chat-launcher:focus-visible { outline:3px solid #d97706;outline-offset:3px; }
+                #additional-hub-chat .chat-panel { position:fixed;bottom:88px;right:88px;width:380px;max-width:calc(100vw - 32px);height:600px;max-height:calc(100dvh - 110px);border-radius:16px;background:#fff;box-shadow:0 12px 40px #0004;z-index:2147483647;overflow:hidden; }
+                #additional-hub-chat .chat-panel iframe { width:100%;height:calc(100% - 40px);border:0;display:block; }
+                #additional-hub-chat .chat-close { height:40px;width:100%;border:0;background:#18181b;color:#fff;text-align:right;padding:0 16px;cursor:pointer; }
+                @media(max-width:480px) { #additional-hub-chat .chat-panel { right:16px;bottom:88px; } }
+            </style>
+            <div id="additional-hub-chat-panel" class="chat-panel" role="dialog" aria-label="Chat toko" hidden>
+                <button type="button" class="chat-close" aria-label="Tutup chat toko">Tutup &times;</button>
+                <iframe title="Chat toko" data-src="{{ \Illuminate\Support\Str::beforeLast($hubChat['script'], '/embed.js') }}/w/{{ rawurlencode($hubChat['additional_widget']) }}" allow="clipboard-write"></iframe>
+            </div>
+            <button type="button" class="chat-launcher" aria-label="Buka chat toko" title="Chat toko" aria-controls="additional-hub-chat-panel" aria-expanded="false">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </button>
+        </div>
+        <script>
+            (() => {
+                const root = document.getElementById('additional-hub-chat');
+                const panel = root.querySelector('.chat-panel');
+                const launcher = root.querySelector('.chat-launcher');
+                const close = root.querySelector('.chat-close');
+                const frame = root.querySelector('iframe');
+                function toggle(open) {
+                    if (open && !frame.hasAttribute('src')) frame.src = frame.dataset.src;
+                    panel.hidden = !open;
+                    launcher.setAttribute('aria-expanded', String(open));
+                    launcher.setAttribute('aria-label', open ? 'Tutup chat toko' : 'Buka chat toko');
+                    if (open) close.focus();
+                    else launcher.focus();
+                }
+                launcher.addEventListener('click', () => toggle(panel.hidden));
+                close.addEventListener('click', () => toggle(false));
+                document.addEventListener('keydown', event => {
+                    if (event.key === 'Escape' && !panel.hidden) toggle(false);
+                });
+                window.addEventListener('message', event => {
+                    if (event.source === frame.contentWindow && event.origin === new URL(frame.dataset.src).origin
+                        && event.data?.hubEmbed === @json($hubChat['additional_widget']) && event.data.action === 'close') toggle(false);
+                });
+            })();
+        </script>
+    @endif
 @endauth
