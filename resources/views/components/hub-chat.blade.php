@@ -4,6 +4,7 @@
     @php
         $hubChat = config('mcp-hub.embed');
         $hubToken = null;
+        $storeChatToken = null;
         if (! empty($hubChat['script']) && ! empty($hubChat['widget'])) {
             $user = auth()->user();
             $cached = session('hub_chat');
@@ -18,6 +19,23 @@
                 session(['hub_chat' => $cached]);
             }
             $hubToken = $cached['token'];
+        }
+        if (! empty($hubChat['script']) && ! empty($hubChat['additional_widget'])) {
+            $user = auth()->user();
+            $cached = session('hub_store_chat');
+            $abilities = $user->seller ? ['read', 'store:read'] : ['read'];
+            if (! is_array($cached) || ($cached['user'] ?? null) !== $user->id
+                || ($cached['abilities'] ?? null) !== $abilities
+                || ($cached['exp'] ?? 0) < now()->addHour()->timestamp) {
+                $cached = [
+                    'user' => $user->id,
+                    'abilities' => $abilities,
+                    'token' => $user->createToken('mcp-hub-store-chat', $abilities, now()->addHours(12))->plainTextToken,
+                    'exp' => now()->addHours(12)->timestamp,
+                ];
+                session(['hub_store_chat' => $cached]);
+            }
+            $storeChatToken = $cached['token'];
         }
     @endphp
     @if ($hubToken)
@@ -37,7 +55,7 @@
             </style>
             <div id="additional-hub-chat-panel" class="chat-panel" role="dialog" aria-label="Chat toko" hidden>
                 <button type="button" class="chat-close" aria-label="Tutup chat toko">Tutup &times;</button>
-                <iframe title="Chat toko" data-src="{{ \Illuminate\Support\Str::beforeLast($hubChat['script'], '/embed.js') }}/w/{{ rawurlencode($hubChat['additional_widget']) }}" allow="clipboard-write"></iframe>
+                <iframe title="Chat toko" data-src="{{ \Illuminate\Support\Str::beforeLast($hubChat['script'], '/embed.js') }}/w/{{ rawurlencode($hubChat['additional_widget']) }}#host={{ rawurlencode($storeChatToken) }}" allow="clipboard-write"></iframe>
             </div>
             <button type="button" class="chat-launcher" aria-label="Buka chat toko" title="Chat toko" aria-controls="additional-hub-chat-panel" aria-expanded="false">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
