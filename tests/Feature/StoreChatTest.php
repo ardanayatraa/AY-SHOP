@@ -14,7 +14,7 @@ class StoreChatTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_store_chat_receives_the_signed_in_sellers_read_token_and_revokes_it_on_logout(): void
+    public function test_store_chat_receives_the_signed_in_sellers_store_token_and_revokes_it_on_logout(): void
     {
         $user = User::factory()->create(['role' => 'seller']);
         Seller::create(['user_id' => $user->id, 'store_name' => 'Token Store', 'slug' => 'token-store', 'city' => 'Denpasar']);
@@ -25,7 +25,7 @@ class StoreChatTest extends TestCase
 
         $response->assertSee('#host='.rawurlencode($plainTextToken), false);
         $this->assertSame($user->id, $token->tokenable_id);
-        $this->assertSame(['read', 'store:read'], $token->abilities);
+        $this->assertSame(['read', 'store:read', 'store:write'], $token->abilities);
         $this->assertFalse($token->can('write'));
         $this->assertNotNull($token->expires_at);
 

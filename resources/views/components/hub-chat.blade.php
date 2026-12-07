@@ -29,7 +29,8 @@
         if (! empty($hubChat['script']) && ! empty($hubChat['additional_widget'])) {
             $user = auth()->user();
             $cached = session('hub_store_chat');
-            $abilities = $user->seller ? ['read', 'store:read'] : ['read'];
+            // This chat runs the store admin assistant: sellers may edit their own products after confirming.
+            $abilities = $user->seller ? ['read', 'store:read', 'store:write'] : ['read'];
             if (! is_array($cached) || ($cached['user'] ?? null) !== $user->id
                 || ($cached['abilities'] ?? null) !== $abilities
                 || ($cached['exp'] ?? 0) < now()->addHour()->timestamp) {
