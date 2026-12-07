@@ -103,7 +103,7 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         // The embedded chat's token ends with the session.
-        $request->user()?->tokens()->whereIn('name', ['mcp-hub-chat', 'mcp-hub-store-chat'])->delete();
+        $request->user()?->tokens()->whereIn('name', ['mcp-hub-chat', 'mcp-hub-store-chat', 'mcp-hub-admin-chat'])->delete();
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

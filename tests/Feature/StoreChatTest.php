@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
+use App\Models\Product;
 use App\Models\Seller;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,5 +31,65 @@ class StoreChatTest extends TestCase
 
         $this->post('/logout')->assertRedirect('/');
         $this->assertNull(PersonalAccessToken::findToken($plainTextToken));
+    }
+
+    /** @return array{0: User, 1: Product} */
+    private function seller(string $slug): array
+    {
+        $user = User::factory()->create(['role' => 'seller']);
+        $seller = Seller::create(['user_id' => $user->id, 'store_name' => ucfirst($slug), 'slug' => $slug, 'city' => 'Denpasar']);
+        $category = Category::firstOrCreate(['slug' => 'kaos'], ['name' => 'Kaos']);
+        $product = Product::create(['seller_id' => $seller->id, 'category_id' => $category->id, 'name' => 'Kaos '.$slug,
+            'slug' => 'kaos-'.$slug, 'description' => 'Kaos', 'price' => 100000, 'stock' => 5, 'is_active' => true]);
+
+        return [$user, $product];
+    }
+
+    public function test_sellers_get_an_indonesian_admin_assistant_with_a_write_token_that_ends_on_logout(): void
+    {
+        [$user] = $this->seller('admin-store');
+
+        $response = $this->actingAs($user)->get('/seller-center/store')->assertOk();
+        $plainTextToken = session('hub_admin_chat.token');
+        $token = PersonalAccessToken::findToken($plainTextToken);
+
+        $response->assertSee('data-widget="'.config('mcp-hub.embed.admin_widget').'"', false);
+        $response->assertSee('data-lang="id"', false);
+        $response->assertSee('&lang=id', false);
+        $this->assertSame(['read', 'store:read', 'store:write'], $token->abilities);
+
+        $this->post('/logout')->assertRedirect('/');
+        $this->assertNull(PersonalAccessToken::findToken($plainTextToken));
+    }
+
+    public function test_buyers_do_not_get_the_admin_assistant(): void
+    {
+        $buyer = User::factory()->create(['role' => 'customer']);
+
+        $this->actingAs($buyer)->get('/')->assertOk()
+            ->assertDontSee('data-widget="'.config('mcp-hub.embed.admin_widget').'"', false);
+        $this->assertNull(session('hub_admin_chat'));
+    }
+
+    public function test_a_store_write_token_changes_only_its_own_products_stock_and_visibility(): void
+    {
+        [$user, $product] = $this->seller('own-store');
+        [, $other] = $this->seller('other-store');
+        $write = $user->createToken('t', ['read', 'store:read', 'store:write'])->plainTextToken;
+        $read = $user->createToken('r', ['read', 'store:read'])->plainTextToken;
+
+        $this->withToken($write)->patchJson("/api/store/products/{$product->id}", ['stock' => 12, 'active' => false])
+            ->assertOk()->assertJson(['data' => ['id' => $product->id, 'stock' => 12, 'active' => false]]);
+        $this->assertSame(12, $product->fresh()->stock);
+        $this->assertFalse($product->fresh()->is_active);
+
+        $this->withToken($write)->patchJson("/api/store/products/{$other->id}", ['stock' => 0])->assertNotFound();
+        $this->assertSame(5, $other->fresh()->stock);
+        $this->withToken($write)->patchJson("/api/store/products/{$product->id}", ['stock' => -1])->assertStatus(422);
+        $this->withToken($write)->patchJson("/api/store/products/{$product->id}", [])->assertStatus(422);
+
+        app('auth')->forgetGuards();
+        $this->withToken($read)->patchJson("/api/store/products/{$product->id}", ['stock' => 1])->assertForbidden();
+        $this->assertSame(12, $product->fresh()->stock);
     }
 }

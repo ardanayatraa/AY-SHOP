@@ -37,9 +37,29 @@
             }
             $storeChatToken = $cached['token'];
         }
+        $adminChatToken = null;
+        if (! empty($hubChat['script']) && ! empty($hubChat['admin_widget']) && auth()->user()->seller) {
+            $user = auth()->user();
+            $cached = session('hub_admin_chat');
+            if (! is_array($cached) || ($cached['user'] ?? null) !== $user->id
+                || ($cached['exp'] ?? 0) < now()->addHour()->timestamp) {
+                $cached = [
+                    'user' => $user->id,
+                    'token' => $user->createToken('mcp-hub-admin-chat', ['read', 'store:read', 'store:write'], now()->addHours(12))->plainTextToken,
+                    'exp' => now()->addHours(12)->timestamp,
+                ];
+                session(['hub_admin_chat' => $cached]);
+            }
+            $adminChatToken = $cached['token'];
+        }
+        $hubLang = in_array($hubChat['lang'] ?? null, ['id', 'en'], true) ? $hubChat['lang'] : null;
     @endphp
     @if ($hubToken)
-        <script src="{{ $hubChat['script'] }}" data-widget="{{ $hubChat['widget'] }}" data-token="{{ $hubToken }}" async></script>
+        <script src="{{ $hubChat['script'] }}" data-widget="{{ $hubChat['widget'] }}" data-token="{{ $hubToken }}" @if ($hubLang) data-lang="{{ $hubLang }}" @endif async></script>
+    @endif
+    @if ($adminChatToken)
+        {{-- Sellers only: the store admin assistant. It sits on the left (set in the Hub) and asks before any change. --}}
+        <script src="{{ $hubChat['script'] }}" data-widget="{{ $hubChat['admin_widget'] }}" data-token="{{ $adminChatToken }}" @if ($hubLang) data-lang="{{ $hubLang }}" @endif async></script>
     @endif
     @if (! empty($hubChat['script']) && ! empty($hubChat['additional_widget']) && $hubChat['additional_widget'] !== ($hubChat['widget'] ?? null))
         {{-- The upstream loader uses a closed shadow root and fixed launcher coordinates.
@@ -55,7 +75,7 @@
             </style>
             <div id="additional-hub-chat-panel" class="chat-panel" role="dialog" aria-label="Chat toko" hidden>
                 <button type="button" class="chat-close" aria-label="Tutup chat toko">Tutup &times;</button>
-                <iframe title="Chat toko" data-src="{{ \Illuminate\Support\Str::beforeLast($hubChat['script'], '/embed.js') }}/w/{{ rawurlencode($hubChat['additional_widget']) }}#host={{ rawurlencode($storeChatToken) }}" allow="clipboard-write"></iframe>
+                <iframe title="Chat toko" data-src="{{ \Illuminate\Support\Str::beforeLast($hubChat['script'], '/embed.js') }}/w/{{ rawurlencode($hubChat['additional_widget']) }}#host={{ rawurlencode($storeChatToken) }}@if ($hubLang)&lang={{ $hubLang }}@endif" allow="clipboard-write"></iframe>
             </div>
             <button type="button" class="chat-launcher" aria-label="Buka chat toko" title="Chat toko" aria-controls="additional-hub-chat-panel" aria-expanded="false">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>

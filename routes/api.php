@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AccountApiController;
 use App\Http\Controllers\Api\StoreReadApiController;
+use App\Http\Controllers\Api\StoreWriteApiController;
 use Illuminate\Support\Facades\Route;
 
 // Read-only API for signed-in users (the MCP Hub embedded chat signs in here).
@@ -20,4 +21,6 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->prefix('store')->group(fu
     Route::get('/', [StoreReadApiController::class, 'show']);
     Route::get('/products', [StoreReadApiController::class, 'products']);
     Route::get('/orders', [StoreReadApiController::class, 'orders']);
+    // Only the seller's admin assistant holds a store:write token, and the Hub asks the seller to confirm first.
+    Route::patch('/products/{product}', [StoreWriteApiController::class, 'updateProduct'])->middleware('throttle:30,1');
 });
