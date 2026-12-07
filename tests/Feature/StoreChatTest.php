@@ -62,6 +62,15 @@ class StoreChatTest extends TestCase
         $this->assertNull(PersonalAccessToken::findToken($plainTextToken));
     }
 
+    public function test_the_identity_endpoint_tells_the_hub_who_the_user_is(): void
+    {
+        [$user] = $this->seller('me-store');
+        $token = $user->createToken('r', ['read', 'store:read'])->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/me')->assertOk()
+            ->assertJson(['id' => $user->id, 'name' => $user->name, 'role' => 'seller', 'is_seller' => true]);
+    }
+
     public function test_buyers_do_not_get_the_admin_assistant(): void
     {
         $buyer = User::factory()->create(['role' => 'customer']);

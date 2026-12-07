@@ -45,6 +45,8 @@ class AccountApiController extends Controller
         $user = $request->user();
 
         return response()->json([
+            // The Hub keeps only a keyed hash of the id, so saved chats and memory follow the user across sign-ins.
+            'id' => $user->id,
             'name' => $user->name,
             'role' => $user->role,
             'is_seller' => $user->isSeller(),
