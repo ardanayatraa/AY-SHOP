@@ -21,10 +21,10 @@ return [
     // The Hub's embedded chat (seller center and shop). Empty widget id turns it off.
     'embed' => [
         'script' => env('MCP_HUB_EMBED_SCRIPT', 'https://mcp1.texcel.biz.id/api/embed/v1/embed.js'),
+        // The Login embed, for buyers and sellers: the Hub gives sellers its admin settings (they may change
+        // stock and visibility after confirming).
         'widget' => env('MCP_HUB_EMBED_WIDGET', 'w_psZZecxYXD8niuFX7hjR'),
         'additional_widget' => env('MCP_HUB_EMBED_ADDITIONAL_WIDGET', 'w_d4OASaxCJnMJYrhU7i4d'),
-        // The sellers' admin assistant (may change stock and visibility after the seller confirms). Empty turns it off.
-        'admin_widget' => env('MCP_HUB_EMBED_ADMIN_WIDGET', 'w_gooa0YOBmkw427fuuuqS'),
         // The shop speaks Indonesian, so the chat does too.
         'lang' => env('MCP_HUB_EMBED_LANG', 'id'),
     ],

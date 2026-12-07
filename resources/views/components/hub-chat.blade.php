@@ -1,5 +1,7 @@
-{{-- MCP Hub embedded chat, only for signed-in users. The server hands the widget a short-lived,
-     read-only API token for the current user, so the chat opens already signed in. --}}
+{{-- MCP Hub embedded chat, only for signed-in users: one chat for buyers and sellers alike. The server hands
+     the widget a short-lived API token for the current user, so the chat opens already signed in. The Hub asks
+     /api/me who that is: sellers get the store admin assistant (it asks before any change), buyers the shop
+     assistant. A buyer's token can only read. --}}
 @auth
     @php
         $hubChat = config('mcp-hub.embed');
@@ -8,12 +10,16 @@
         if (! empty($hubChat['script']) && ! empty($hubChat['widget'])) {
             $user = auth()->user();
             $cached = session('hub_chat');
-            // One token per session, renewed in the last hour of its life; never shared between users.
+            $abilities = $user->seller ? ['read', 'store:read', 'store:write'] : ['read'];
+            // One token per session, renewed in the last hour of its life or when the user's role changes;
+            // never shared between users.
             if (! is_array($cached) || ($cached['user'] ?? null) !== $user->id
+                || ($cached['abilities'] ?? null) !== $abilities
                 || ($cached['exp'] ?? 0) < now()->addHour()->timestamp) {
                 $cached = [
                     'user' => $user->id,
-                    'token' => $user->createToken('mcp-hub-chat', ['read'], now()->addHours(12))->plainTextToken,
+                    'abilities' => $abilities,
+                    'token' => $user->createToken('mcp-hub-chat', $abilities, now()->addHours(12))->plainTextToken,
                     'exp' => now()->addHours(12)->timestamp,
                 ];
                 session(['hub_chat' => $cached]);
@@ -37,29 +43,10 @@
             }
             $storeChatToken = $cached['token'];
         }
-        $adminChatToken = null;
-        if (! empty($hubChat['script']) && ! empty($hubChat['admin_widget']) && auth()->user()->seller) {
-            $user = auth()->user();
-            $cached = session('hub_admin_chat');
-            if (! is_array($cached) || ($cached['user'] ?? null) !== $user->id
-                || ($cached['exp'] ?? 0) < now()->addHour()->timestamp) {
-                $cached = [
-                    'user' => $user->id,
-                    'token' => $user->createToken('mcp-hub-admin-chat', ['read', 'store:read', 'store:write'], now()->addHours(12))->plainTextToken,
-                    'exp' => now()->addHours(12)->timestamp,
-                ];
-                session(['hub_admin_chat' => $cached]);
-            }
-            $adminChatToken = $cached['token'];
-        }
         $hubLang = in_array($hubChat['lang'] ?? null, ['id', 'en'], true) ? $hubChat['lang'] : null;
     @endphp
     @if ($hubToken)
         <script src="{{ $hubChat['script'] }}" data-widget="{{ $hubChat['widget'] }}" data-token="{{ $hubToken }}" @if ($hubLang) data-lang="{{ $hubLang }}" @endif async></script>
-    @endif
-    @if ($adminChatToken)
-        {{-- Sellers only: the store admin assistant. It sits on the left (set in the Hub) and asks before any change. --}}
-        <script src="{{ $hubChat['script'] }}" data-widget="{{ $hubChat['admin_widget'] }}" data-token="{{ $adminChatToken }}" @if ($hubLang) data-lang="{{ $hubLang }}" @endif async></script>
     @endif
     @if (! empty($hubChat['script']) && ! empty($hubChat['additional_widget']) && $hubChat['additional_widget'] !== ($hubChat['widget'] ?? null))
         {{-- The upstream loader uses a closed shadow root and fixed launcher coordinates.

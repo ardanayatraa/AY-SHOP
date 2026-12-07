@@ -45,15 +45,17 @@ class StoreChatTest extends TestCase
         return [$user, $product];
     }
 
-    public function test_sellers_get_an_indonesian_admin_assistant_with_a_write_token_that_ends_on_logout(): void
+    public function test_sellers_use_the_one_login_chat_with_a_write_token_that_ends_on_logout(): void
     {
         [$user] = $this->seller('admin-store');
 
         $response = $this->actingAs($user)->get('/seller-center/store')->assertOk();
-        $plainTextToken = session('hub_admin_chat.token');
+        $plainTextToken = session('hub_chat.token');
         $token = PersonalAccessToken::findToken($plainTextToken);
 
-        $response->assertSee('data-widget="'.config('mcp-hub.embed.admin_widget').'"', false);
+        // One Login chat: the Hub learns from /api/me that this is a seller and gives them the admin assistant.
+        $this->assertSame(1, substr_count($response->getContent(), 'data-widget="'));
+        $response->assertSee('data-widget="'.config('mcp-hub.embed.widget').'" data-token="'.$plainTextToken.'"', false);
         $response->assertSee('data-lang="id"', false);
         $response->assertSee('&lang=id', false);
         $this->assertSame(['read', 'store:read', 'store:write'], $token->abilities);
@@ -71,13 +73,16 @@ class StoreChatTest extends TestCase
             ->assertJson(['id' => $user->id, 'name' => $user->name, 'role' => 'seller', 'is_seller' => true]);
     }
 
-    public function test_buyers_do_not_get_the_admin_assistant(): void
+    public function test_buyers_get_the_same_chat_with_a_read_only_token(): void
     {
         $buyer = User::factory()->create(['role' => 'customer']);
 
-        $this->actingAs($buyer)->get('/')->assertOk()
-            ->assertDontSee('data-widget="'.config('mcp-hub.embed.admin_widget').'"', false);
-        $this->assertNull(session('hub_admin_chat'));
+        $response = $this->actingAs($buyer)->get('/')->assertOk();
+        $token = PersonalAccessToken::findToken(session('hub_chat.token'));
+
+        $this->assertSame(1, substr_count($response->getContent(), 'data-widget="'));
+        $this->assertSame(['read'], $token->abilities);
+        $this->assertFalse($token->can('store:write'));
     }
 
     public function test_a_store_write_token_changes_only_its_own_products_stock_and_visibility(): void
