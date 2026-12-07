@@ -106,4 +106,47 @@ class StoreChatTest extends TestCase
         $this->withToken($read)->patchJson("/api/store/products/{$product->id}", ['stock' => 1])->assertForbidden();
         $this->assertSame(12, $product->fresh()->stock);
     }
+
+    public function test_a_store_write_token_edits_a_products_details_and_keeps_its_link(): void
+    {
+        [$user, $product] = $this->seller('edit-store');
+        $write = $user->createToken('t', ['read', 'store:read', 'store:write'])->plainTextToken;
+        $slug = $product->slug;
+
+        $this->withToken($write)->patchJson("/api/store/products/{$product->id}", [
+            'name' => 'Gamis Ayla Baru', 'description' => 'Bahan adem.', 'price' => 250000, 'discount_price' => 199000,
+            'material' => 'Silk', 'featured' => true,
+        ])->assertOk()->assertJson(['data' => ['name' => 'Gamis Ayla Baru', 'price' => 250000, 'discount_price' => 199000,
+            'material' => 'Silk', 'featured' => true]]);
+        $fresh = $product->fresh();
+        $this->assertSame('Gamis Ayla Baru', $fresh->name);
+        $this->assertSame($slug, $fresh->slug);
+        $this->assertTrue($fresh->is_featured);
+
+        // A discount must stay below the price, whichever of the two changes; 0 removes it.
+        $this->withToken($write)->patchJson("/api/store/products/{$product->id}", ['price' => 150000])->assertStatus(422);
+        $this->withToken($write)->patchJson("/api/store/products/{$product->id}", ['discount_price' => 260000])->assertStatus(422);
+        $this->withToken($write)->patchJson("/api/store/products/{$product->id}", ['price' => 500])->assertStatus(422);
+        $this->withToken($write)->patchJson("/api/store/products/{$product->id}", ['discount_price' => 0])
+            ->assertOk()->assertJson(['data' => ['discount_price' => null]]);
+        $this->assertSame(250000, $product->fresh()->price);
+    }
+
+    public function test_a_store_write_token_deletes_only_its_own_products(): void
+    {
+        [$user, $product] = $this->seller('delete-store');
+        [, $other] = $this->seller('keep-store');
+        $write = $user->createToken('t', ['read', 'store:read', 'store:write'])->plainTextToken;
+        $read = $user->createToken('r', ['read', 'store:read'])->plainTextToken;
+
+        $this->withToken($read)->deleteJson("/api/store/products/{$product->id}")->assertForbidden();
+        app('auth')->forgetGuards();
+        $this->withToken($write)->deleteJson("/api/store/products/{$other->id}")->assertNotFound();
+        $this->assertNotNull($other->fresh());
+
+        $this->withToken($write)->deleteJson("/api/store/products/{$product->id}")
+            ->assertOk()->assertJson(['data' => ['id' => $product->id, 'deleted' => true]]);
+        $this->assertNull($product->fresh());
+        $this->withToken($write)->deleteJson("/api/store/products/{$product->id}")->assertNotFound();
+    }
 }

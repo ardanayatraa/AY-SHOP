@@ -21,6 +21,7 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->prefix('store')->group(fu
     Route::get('/', [StoreReadApiController::class, 'show']);
     Route::get('/products', [StoreReadApiController::class, 'products']);
     Route::get('/orders', [StoreReadApiController::class, 'orders']);
-    // Only the seller's admin assistant holds a store:write token, and the Hub asks the seller to confirm first.
+    // Only sellers' chat holds a store:write token, and the Hub asks the seller to confirm each change first.
     Route::patch('/products/{product}', [StoreWriteApiController::class, 'updateProduct'])->middleware('throttle:30,1');
+    Route::delete('/products/{product}', [StoreWriteApiController::class, 'deleteProduct'])->middleware('throttle:30,1');
 });
